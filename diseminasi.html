@@ -13,7 +13,7 @@
   
   <!-- FontAwesome Icon -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="icon" type="image/png" sizes="16x16" href="img/diseminasi.png">
+
   <style>
     @media print {
       .no-print { display: none !important; }
@@ -523,6 +523,40 @@
             <label class="block text-sm font-semibold text-slate-700 mb-1">Tanggal Penerbitan Laporan</label>
             <input type="date" id="admTglTerbit" class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-red-600 outline-none">
           </div>
+
+          <!-- Pengaturan Kolom Interaksi yang Muncul di Laporan -->
+          <div class="md:col-span-2 pt-2 border-t border-slate-100">
+            <label class="block text-sm font-semibold text-slate-700 mb-2">
+              Kolom Interaksi yang Ditampilkan di Laporan <span class="text-red-500">*</span>
+            </label>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <label class="flex items-center p-2.5 border border-slate-300 rounded-xl cursor-pointer hover:bg-rose-50 hover:border-rose-300 transition select-none">
+                <input type="checkbox" name="admKolomLaporan" value="L" checked class="w-4 h-4 text-rose-600 rounded focus:ring-rose-500 mr-2">
+                <span class="text-xs font-bold text-slate-800">L = Like IG</span>
+              </label>
+
+              <label class="flex items-center p-2.5 border border-slate-300 rounded-xl cursor-pointer hover:bg-blue-50 hover:border-blue-300 transition select-none">
+                <input type="checkbox" name="admKolomLaporan" value="K" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 mr-2">
+                <span class="text-xs font-bold text-slate-800">K = Komentar IG</span>
+              </label>
+
+              <label class="flex items-center p-2.5 border border-slate-300 rounded-xl cursor-pointer hover:bg-purple-50 hover:border-purple-300 transition select-none">
+                <input type="checkbox" name="admKolomLaporan" value="R" checked class="w-4 h-4 text-purple-600 rounded focus:ring-purple-500 mr-2">
+                <span class="text-xs font-bold text-slate-800">R = Repost IG</span>
+              </label>
+
+              <label class="flex items-center p-2.5 border border-slate-300 rounded-xl cursor-pointer hover:bg-amber-50 hover:border-amber-300 transition select-none">
+                <input type="checkbox" name="admKolomLaporan" value="S" checked class="w-4 h-4 text-amber-600 rounded focus:ring-amber-500 mr-2">
+                <span class="text-xs font-bold text-slate-800">S = Story IG</span>
+              </label>
+
+              <label class="flex items-center p-2.5 border border-slate-300 rounded-xl cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition select-none col-span-2 sm:col-span-1">
+                <input type="checkbox" name="admKolomLaporan" value="W" checked class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 mr-2">
+                <span class="text-xs font-bold text-slate-800">W = Status WA</span>
+              </label>
+            </div>
+            <p class="text-xs text-slate-500 mt-1.5">Pilih minimal 1 kolom interaksi yang akan dimunculkan pada tabel rekapitulasi laporan (PDF & Word).</p>
+          </div>
         </div>
 
         <div class="mt-5 flex justify-end">
@@ -645,7 +679,7 @@
             <h4 class="font-bold text-base text-slate-900 mb-2 tracking-wide uppercase border-l-4 border-red-700 pl-2">
               REKAPITULASI INTERAKSI PEGAWAI PER AKUN RESMI
             </h4>
-            <p class="text-xs text-slate-600 mb-3">
+            <p id="repKeteranganKolom" class="text-xs text-slate-600 mb-3">
               Keterangan: <strong>L</strong> = Like IG, <strong>K</strong> = Komentar IG, <strong>R</strong> = Repost IG, <strong>S</strong> = Story IG, <strong>W</strong> = Status WA
             </p>
             <div class="overflow-x-auto">
@@ -695,10 +729,32 @@
     // KONFIGURASI ENDPOINT GOOGLE APPS SCRIPT WEB APP
     // Ganti URL di bawah ini dengan URL Web App hasil Deploy Google Apps Script Anda
     // =========================================================================
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyeYES3_E1XJnxn-LbbGzLbktVjGwCTWNNmX1pMjGsI4W0RMFvhFknEsliotBnp77pM/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyjMO9qFxCE-ulOtuDtILZXGtdg_GlU7B8RqLfHUNCGi39MAQLoQxv7cmjNH48LJmDt/exec";
 
     let appSettings = {};
     let selectedFiles = [];
+
+    // Definisi Master Kolom Laporan Interaksi
+    const ALL_REPORT_COLUMNS = [
+      { code: 'L', key: 'likeIg', label: 'Like IG', colorClass: 'text-rose-700' },
+      { code: 'K', key: 'komentarIg', label: 'Komentar IG', colorClass: 'text-blue-700' },
+      { code: 'R', key: 'repostIg', label: 'Repost IG', colorClass: 'text-purple-700' },
+      { code: 'S', key: 'storyIg', label: 'Story IG', colorClass: 'text-amber-700' },
+      { code: 'W', key: 'statusWa', label: 'Status WA', colorClass: 'text-emerald-700' }
+    ];
+
+    /**
+     * Mengambil daftar objek kolom aktif berdasarkan pengaturan 'Kolom Laporan'
+     */
+    function getActiveReportColumns(settingsObj = appSettings) {
+      const savedStr = settingsObj['Kolom Laporan'];
+      if (!savedStr || savedStr.trim() === '') {
+        return ALL_REPORT_COLUMNS;
+      }
+      const activeCodes = savedStr.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const filtered = ALL_REPORT_COLUMNS.filter(col => activeCodes.includes(col.code));
+      return filtered.length > 0 ? filtered : ALL_REPORT_COLUMNS;
+    }
 
     /**
      * Helper untuk melakukan request GET ke REST API Google Apps Script
@@ -725,7 +781,6 @@
 
     /**
      * Helper untuk melakukan request POST ke REST API Google Apps Script
-     * Menggunakan Content-Type text/plain untuk menghindari CORS preflight OPTIONS pada GAS
      */
     async function apiPost(action, payloadObj = {}) {
       const bodyData = JSON.stringify({
@@ -982,6 +1037,12 @@
       document.getElementById('admTglSelesai').value = appSettings['Periode Selesai'] || '';
       document.getElementById('admTglTerbit').value = appSettings['Tanggal Penerbitan'] || '';
 
+      // Set checkbox kolom laporan sesuai pengaturan tersimpan
+      const activeCols = getActiveReportColumns(appSettings).map(c => c.code);
+      document.querySelectorAll('input[name="admKolomLaporan"]').forEach(cb => {
+        cb.checked = activeCols.includes(cb.value);
+      });
+
       if (!document.getElementById('repFilterMulai').value) {
         document.getElementById('repFilterMulai').value = appSettings['Periode Mulai'] || '';
       }
@@ -1039,6 +1100,14 @@
           return;
         }
 
+        // Sinkronkan appSettings terbaru dari server
+        if (res.settings) {
+          appSettings = { ...appSettings, ...res.settings };
+        }
+
+        const activeCols = getActiveReportColumns(res.settings || appSettings);
+        const colSpanCount = activeCols.length;
+
         const judul = res.settings['Judul Laporan'] || 'LAPORAN MONITORING INTERAKSI MEDIA SOSIAL DPD RI';
         const instansi = res.settings['Instansi'] || 'KANTOR DPD RI DI IBU KOTA PROVINSI DAERAH ISTIMEWA YOGYAKARTA';
         const periodText = formatPeriodeLabel(res.filterPeriode.start, res.filterPeriode.end);
@@ -1055,22 +1124,23 @@
         document.getElementById('repJudul').innerText = judul;
         document.getElementById('repPeriod').innerHTML = `<strong>Periode:</strong> ${periodText}`;
 
+        // Update Keterangan Kolom secara dinamis sesuai setting admin
+        const ketText = activeCols.map(c => `<strong>${c.code}</strong> = ${c.label}`).join(', ');
+        document.getElementById('repKeteranganKolom').innerHTML = `Keterangan: ${ketText}`;
+
         const targets = res.targetAccounts || [];
         
-        // Header Tabel Rekapitulasi (2 baris: Nama Target, lalu subkolom L, K, R, S, W)
+        // Header Tabel Rekapitulasi (2 baris: Nama Target, lalu subkolom dinamis sesuai pilihan admin)
         let thRow1 = `<tr class="bg-slate-800 text-white font-bold">
           <th rowspan="2" class="border border-slate-800 px-1.5 py-2 w-7 uppercase">No</th>
           <th rowspan="2" class="border border-slate-800 px-2 py-2 text-left uppercase">Nama Pegawai (@Akun IG)</th>`;
         let thRow2 = `<tr class="bg-slate-700 text-white font-bold text-[8px]">`;
 
         targets.forEach(t => {
-          thRow1 += `<th colspan="5" class="border border-slate-800 px-1 py-1 text-center text-[8.5px] lowercase font-semibold">${t.short}</th>`;
-          thRow2 += `
-            <th class="border border-slate-800 px-0.5 py-1 w-4" title="Like IG">L</th>
-            <th class="border border-slate-800 px-0.5 py-1 w-4" title="Komentar IG">K</th>
-            <th class="border border-slate-800 px-0.5 py-1 w-4" title="Repost IG">R</th>
-            <th class="border border-slate-800 px-0.5 py-1 w-4" title="Story IG">S</th>
-            <th class="border border-slate-800 px-0.5 py-1 w-4" title="Status WA">W</th>`;
+          thRow1 += `<th colspan="${colSpanCount}" class="border border-slate-800 px-1 py-1 text-center text-[8.5px] lowercase font-semibold">${t.short}</th>`;
+          activeCols.forEach(c => {
+            thRow2 += `<th class="border border-slate-800 px-0.5 py-1 w-4" title="${c.label}">${c.code}</th>`;
+          });
         });
         thRow1 += `</tr>`;
         thRow2 += `</tr>`;
@@ -1092,11 +1162,10 @@
           
           targets.forEach(t => {
             let st = (item.targets && item.targets[t.id]) ? item.targets[t.id] : { likeIg: false, komentarIg: false, repostIg: false, storyIg: false, statusWa: false };
-            tbodyHtml += `<td class="border border-slate-800 px-0.5 py-1">${st.likeIg ? '<i class="fa-solid fa-check text-rose-700 font-bold"></i>' : '-'}</td>`;
-            tbodyHtml += `<td class="border border-slate-800 px-0.5 py-1">${st.komentarIg ? '<i class="fa-solid fa-check text-blue-700 font-bold"></i>' : '-'}</td>`;
-            tbodyHtml += `<td class="border border-slate-800 px-0.5 py-1">${st.repostIg ? '<i class="fa-solid fa-check text-purple-700 font-bold"></i>' : '-'}</td>`;
-            tbodyHtml += `<td class="border border-slate-800 px-0.5 py-1">${st.storyIg ? '<i class="fa-solid fa-check text-amber-700 font-bold"></i>' : '-'}</td>`;
-            tbodyHtml += `<td class="border border-slate-800 px-0.5 py-1">${st.statusWa ? '<i class="fa-solid fa-check text-emerald-700 font-bold"></i>' : '-'}</td>`;
+            activeCols.forEach(c => {
+              const isChecked = !!st[c.key];
+              tbodyHtml += `<td class="border border-slate-800 px-0.5 py-1">${isChecked ? `<i class="fa-solid fa-check ${c.colorClass} font-bold"></i>` : '-'}</td>`;
+            });
           });
           tbodyHtml += `</tr>`;
 
@@ -1190,6 +1259,14 @@
           return;
         }
 
+        if (res.settings) {
+          appSettings = { ...appSettings, ...res.settings };
+        }
+
+        const activeCols = getActiveReportColumns(res.settings || appSettings);
+        const colSpanCount = activeCols.length;
+        const ketWordHtml = activeCols.map(c => `<b>${c.code}</b> = ${c.label}`).join(', ');
+
         const instansi = res.settings['Instansi'] || 'KANTOR DPD RI DI IBU KOTA PROVINSI DAERAH ISTIMEWA YOGYAKARTA';
         const judul = res.settings['Judul Laporan'] || 'LAPORAN MONITORING INTERAKSI MEDIA SOSIAL DPD RI';
         const periodText = formatPeriodeLabel(res.filterPeriode.start, res.filterPeriode.end);
@@ -1204,8 +1281,10 @@
         let tableHeaderRow1 = `<th rowspan="2">No</th><th rowspan="2">Nama Pegawai (@Akun IG)</th>`;
         let tableHeaderRow2 = ``;
         targets.forEach(t => {
-          tableHeaderRow1 += `<th colspan="5" style="font-size:7pt;">${t.short}</th>`;
-          tableHeaderRow2 += `<th style="font-size:6.5pt;">L</th><th style="font-size:6.5pt;">K</th><th style="font-size:6.5pt;">R</th><th style="font-size:6.5pt;">S</th><th style="font-size:6.5pt;">W</th>`;
+          tableHeaderRow1 += `<th colspan="${colSpanCount}" style="font-size:7pt;">${t.short}</th>`;
+          activeCols.forEach(c => {
+            tableHeaderRow2 += `<th style="font-size:6.5pt;">${c.code}</th>`;
+          });
         });
 
         let tableRowsHtml = '';
@@ -1219,11 +1298,9 @@
           tableRowsHtml += `<tr><td style="text-align:center;">${idx}</td><td><b>${item.displayName}</b></td>`;
           targets.forEach(t => {
             let st = (item.targets && item.targets[t.id]) ? item.targets[t.id] : { likeIg: false, komentarIg: false, repostIg: false, storyIg: false, statusWa: false };
-            tableRowsHtml += `<td style="text-align:center;">${st.likeIg ? '✓' : '-'}</td>`;
-            tableRowsHtml += `<td style="text-align:center;">${st.komentarIg ? '✓' : '-'}</td>`;
-            tableRowsHtml += `<td style="text-align:center;">${st.repostIg ? '✓' : '-'}</td>`;
-            tableRowsHtml += `<td style="text-align:center;">${st.storyIg ? '✓' : '-'}</td>`;
-            tableRowsHtml += `<td style="text-align:center;">${st.statusWa ? '✓' : '-'}</td>`;
+            activeCols.forEach(c => {
+              tableRowsHtml += `<td style="text-align:center;">${st[c.key] ? '✓' : '-'}</td>`;
+            });
           });
           tableRowsHtml += `</tr>`;
 
@@ -1321,7 +1398,7 @@
             </div>
 
             <div class="section-title">REKAPITULASI INTERAKSI PEGAWAI PER AKUN RESMI</div>
-            <p style="font-size:8.5pt; margin-bottom:6px;">Keterangan: <b>L</b> = Like IG, <b>K</b> = Komentar IG, <b>R</b> = Repost IG, <b>S</b> = Story IG, <b>W</b> = Status WA</p>
+            <p style="font-size:8.5pt; margin-bottom:6px;">Keterangan: ${ketWordHtml}</p>
             <table>
               <thead>
                 <tr>${tableHeaderRow1}</tr>
@@ -1572,6 +1649,18 @@
       const tglSelesai = document.getElementById('admTglSelesai').value;
       const tglTerbit = document.getElementById('admTglTerbit').value;
 
+      const checkedCols = Array.from(document.querySelectorAll('input[name="admKolomLaporan"]:checked')).map(cb => cb.value);
+      if (checkedCols.length === 0) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Perhatian',
+          text: 'Pilih minimal satu kolom interaksi (L, K, R, S, atau W) untuk ditampilkan di laporan.',
+          confirmButtonColor: '#dc2626'
+        });
+        return;
+      }
+      const kolomLaporan = checkedCols.join(',');
+
       showLoader("Menyimpan pengaturan...");
       try {
         const res = await apiPost('updateSettings', {
@@ -1580,7 +1669,8 @@
           instansi,
           tglMulai,
           tglSelesai,
-          tglTerbit
+          tglTerbit,
+          kolomLaporan
         });
         hideLoader();
         if (res.success) {
@@ -1591,6 +1681,7 @@
           appSettings['Periode Mulai'] = tglMulai;
           appSettings['Periode Selesai'] = tglSelesai;
           appSettings['Tanggal Penerbitan'] = tglTerbit;
+          appSettings['Kolom Laporan'] = kolomLaporan;
 
           document.getElementById('repFilterMulai').value = tglMulai;
           document.getElementById('repFilterSelesai').value = tglSelesai;
